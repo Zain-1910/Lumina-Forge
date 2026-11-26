@@ -24,7 +24,7 @@ After every update that changes `supabase/schema.sql`: open Supabase SQL Editor,
 
 The automatic Gemini check is a first filter only, not proof of payment. It never approves a payment by default. Admins must compare the entered UTR and ₹399 amount with the receiving account's real UPI or bank history before approving. An edited screenshot can still pass an automatic image check, so keep `AUTO_APPROVE_ON_MATCH=false`.
 
-To enable the check, add a server-only `GEMINI_API_KEY` in your deployment environment and set `PAYMENT_CHECK_MODE=block` (or `flag` to accept mismatches with a red admin warning). Without a key the check is skipped and registrations continue as before. `PAYMENT_CHECK_MODE=off` also skips it. Optional settings are `GEMINI_MODEL`, `EXPECTED_PAYEE_KEYWORDS`, and `PAYMENT_MAX_AGE_DAYS`; see `.env.example`. After adding the verification fields in `supabase/schema.sql`, run the full SQL file in Supabase SQL Editor before deploying code that expects schema version 2.
+To enable the check, configure `GEMINI_API_KEY`, `GEMINI_MODEL`, `PAYMENT_CHECK_MODE=block`, and `EXPECTED_PAYEE_KEYWORDS` in `.env.local` and separately in Vercel. `/admin/system` shows which values are active in that environment. In `block` mode, a missing key returns 503 and removes the unfinished team and uploaded screenshot; it does not silently skip payment verification. `PAYMENT_CHECK_MODE=off` explicitly skips the check. Optional settings include `PAYMENT_MAX_AGE_DAYS`; see `.env.example`. After this schema update, re-run the entire `supabase/schema.sql` file in Supabase SQL Editor before deploying code that expects schema version 3.
 
 ## Local setup
 
@@ -87,7 +87,7 @@ Import that repository in Vercel using **Add New → Project**. In **Project →
 
 ## Registration operations
 
-The admin dashboard controls capacity and whether registration is open. **Total slots** changes the limit; the open/close control changes registration status. A rejected registration frees a slot. Restore requires available capacity. Deleting a team also removes its screenshot and releases its team name and UTR. The registration deadline only applies when `REGISTRATION_DEADLINE` is set.
+The admin dashboard controls capacity and whether registration is open. **Total slots** changes the limit; the open/close control changes registration status. A rejected registration frees a slot. Restore requires available capacity. Deleting a team also removes its screenshot and releases its team name and UTR. Expired unfinished registrations are cleared only when a new registration starts or an admin presses **Clear unfinished sign-ups now**. Cleanup is restricted to pending rows without an uploaded screenshot that are older than 30 minutes. The registration deadline only applies when `REGISTRATION_DEADLINE` is set.
 
 Verify a UTR and amount in the receiving UPI account before approving a team. Download Excel or CSV backups regularly. Screenshot files are in Supabase **Storage → payment-screenshots**; the bucket is private.
 

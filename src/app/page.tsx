@@ -3,7 +3,7 @@ import InfoSections from '@/components/InfoSections';
 import RegistrationGate from '@/components/RegistrationGate';
 import Faq from '@/components/Faq';
 import ContactLinks from '@/components/ContactLinks';
-import {config,hasCommunityLink} from '@/lib/config';
+import {config,getPaymentCheckMode,hasCommunityLink} from '@/lib/config';
 import {getSlotInfo} from '@/lib/slots';
 import type {SlotState} from '@/lib/types';
 import {createHash} from 'node:crypto';
@@ -11,11 +11,12 @@ import SiteHeader from '@/components/SiteHeader';
 import qrAsset from '../../public/UPI_QR.jpeg';
 
 export const dynamic='force-dynamic';
+export const revalidate=0;
 
 export default async function Home(){
   const initialSlots:SlotState=await getSlotInfo();
   const qrHash=createHash('sha256').update(qrAsset.src).digest('hex').slice(0,12);
-  const paymentMode=(process.env.PAYMENT_CHECK_MODE||'block').trim().toLowerCase();
+  const paymentMode=getPaymentCheckMode();
   const paymentCheckEnabled=Boolean(process.env.GEMINI_API_KEY?.trim())&&['block','flag'].includes(paymentMode);
   return <main className="public-site">
     <SiteHeader register />

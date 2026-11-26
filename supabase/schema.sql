@@ -65,20 +65,31 @@ on conflict (id) do nothing;
 
 drop function if exists public.register_team(jsonb, int);
 drop function if exists public.register_team(jsonb);
-create or replace function public.cleanup_unfinished_teams()
-returns int
+drop function if exists public.cleanup_unfinished_teams();
+create function public.cleanup_unfinished_teams()
+returns table(team_id text, screenshot_path text, age_min int)
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_deleted int;
+  v_row record;
 begin
-  delete from public.teams
-  where screenshot_uploaded = false
-    and created_at < now() - interval '30 minutes';
-  get diagnostics v_deleted = row_count;
-  return v_deleted;
+  perform pg_advisory_xact_lock(4815162342);
+  for v_row in
+    delete from public.teams as t
+    where t.payment_status = 'pending'
+      and t.screenshot_uploaded = false
+      and t.created_at < now() - interval '30 minutes'
+    returning t.team_id, t.screenshot_path,
+      floor(extract(epoch from (now() - t.created_at)) / 60)::int as age_min
+  loop
+    raise log '[cleanup] deleted team=% reason=unfinished age_min=%', v_row.team_id, v_row.age_min;
+    team_id := v_row.team_id;
+    screenshot_path := v_row.screenshot_path;
+    age_min := v_row.age_min;
+    return next;
+  end loop;
 end;
 $$;
 revoke all on function public.cleanup_unfinished_teams() from public, anon, authenticated;
@@ -98,7 +109,6 @@ declare
   v_member_count int;
 begin
   perform pg_advisory_xact_lock(4815162342);
-  perform public.cleanup_unfinished_teams();
   v_member_count := (p->>'member_count')::int;
   if v_member_count is null or v_member_count not between 2 and 4 then
     raise exception 'INVALID_TEAM_SIZE' using errcode = 'P0001';
@@ -112,7 +122,9 @@ begin
     from public.app_settings where id = 1 for update;
   end if;
   if not v_open then raise exception 'REGISTRATION_CLOSED' using errcode = 'P0001'; end if;
-  select count(*) into v_filled from public.teams where payment_status <> 'rejected';
+  select count(*) into v_filled from public.teams
+  where payment_status <> 'rejected'
+    and not (payment_status = 'pending' and screenshot_uploaded = false and created_at < now() - interval '30 minutes');
   if v_filled >= v_max then raise exception 'REGISTRATION_FULL' using errcode = 'P0001'; end if;
 
   insert into public.teams (
@@ -157,7 +169,9 @@ begin
   if v_current = 'rejected' and p_status <> 'rejected' then
     select max_teams into v_max from public.app_settings where id = 1 for update;
     if not found then v_max := 20; end if;
-    select count(*) into v_filled from public.teams where payment_status <> 'rejected';
+    select count(*) into v_filled from public.teams
+    where payment_status <> 'rejected'
+      and not (payment_status = 'pending' and screenshot_uploaded = false and created_at < now() - interval '30 minutes');
     if v_filled >= v_max then raise exception 'SLOT_UNAVAILABLE' using errcode = 'P0001'; end if;
   end if;
   update public.teams set payment_status = p_status, admin_note = left(coalesce(p_note,''),1000) where id = p_id;
@@ -187,23 +201,22 @@ grant execute on function public.update_app_settings(int, boolean) to service_ro
 
 -- One read-only snapshot gives pages an accurate first render and confirms the write RPC exists.
 drop function if exists public.get_slot_info();
-create or replace function public.get_slot_info()
+create function public.get_slot_info()
 returns table(filled int, max_teams int, registration_open boolean, register_team_ready boolean)
-language plpgsql
+language sql
+stable
 security definer
 set search_path = public, pg_temp
 as $$
-begin
-  perform public.cleanup_unfinished_teams();
-  return query
   select
-    (select count(*)::int from public.teams where payment_status <> 'rejected'),
+    (select count(*)::int from public.teams
+      where payment_status <> 'rejected'
+        and not (payment_status = 'pending' and screenshot_uploaded = false and created_at < now() - interval '30 minutes')),
     settings.max_teams,
     settings.registration_open,
     to_regprocedure('public.register_team(jsonb)') is not null
   from public.app_settings as settings
-  where settings.id = 1;
-end;
+  where settings.id = 1
 $$;
 revoke all on function public.get_slot_info() from public, anon, authenticated;
 grant execute on function public.get_slot_info() to service_role;
@@ -214,7 +227,7 @@ returns integer
 language sql
 security definer
 set search_path = public, pg_temp
-as $$ select 2; $$;
+as $$ select 3; $$;
 revoke all on function public.schema_version() from public, anon, authenticated;
 grant execute on function public.schema_version() to service_role;
 

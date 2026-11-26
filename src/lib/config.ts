@@ -1,3 +1,9 @@
+export type PaymentCheckMode='block'|'flag'|'off';
+export function getPaymentCheckMode():PaymentCheckMode{
+  const value=(process.env.PAYMENT_CHECK_MODE||'block').trim().toLowerCase();
+  return value==='block'||value==='flag'||value==='off'?value:'block';
+}
+
 export const config = {
   eventName: process.env.NEXT_PUBLIC_EVENT_NAME || 'Lumina Forge',
   fee: Number(process.env.NEXT_PUBLIC_REG_FEE || 399),

@@ -2,7 +2,7 @@ import 'server-only';
 import {supabaseAdmin} from './supabase';
 
 // Keep in sync with the integer returned by public.schema_version() in schema.sql.
-export const EXPECTED_SCHEMA_VERSION=2;
+export const EXPECTED_SCHEMA_VERSION=3;
 export type SchemaStatus='ok'|'outdated'|'missing';
 
 let cached:{status:SchemaStatus;checkedAt:number}|undefined;

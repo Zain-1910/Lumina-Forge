@@ -6,6 +6,7 @@ import {config,deadlinePassed} from '@/lib/config';
 import {clientIp,rateLimit} from '@/lib/rateLimit';
 import {getSlotInfo} from '@/lib/slots';
 import {getSchemaStatus} from '@/lib/schemaVersion';
+import {cleanupUnfinishedTeams} from '@/lib/cleanupUnfinished';
 
 function errorInfo(error:unknown){
   const value=error as {message?:unknown;code?:unknown;details?:unknown};
@@ -28,6 +29,7 @@ export async function POST(req:Request){
     const d=parsed.data;
     if(!allowedImage(d.screenshot))return NextResponse.json({error:'Upload a valid image under 5 MB.'},{status:400});
     stage='slot lookup';
+    await cleanupUnfinishedTeams();
     const slots=await getSlotInfo();
     if(!slots.registrationOpen)return NextResponse.json({error:'REGISTRATION_CLOSED'},{status:403});
     if(slots.full)return NextResponse.json({error:'REGISTRATION_FULL'},{status:403});

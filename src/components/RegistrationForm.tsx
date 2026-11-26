@@ -166,7 +166,8 @@ export default function RegistrationForm({initialSlots,qrHash,paymentCheckEnable
     let confirmation:Response;
     try{confirmation=await fetch('/api/register/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team_id:team,upload_token:uploadToken})});}
     catch{const failure=new Error('Network error while confirming the screenshot.') as Error&{technical?:string};failure.technical='The confirmation request could not reach this server.';throw failure;}
-    if(!confirmation.ok){const body=await confirmation.json() as {error?:string;debug?:string;reasons?:string[]};if(body.error?.startsWith('Too many mismatched attempts'))setRetry(null);const failure=new Error([body.error,...(body.reasons||[])].filter(Boolean).join(' ' )||'Could not confirm screenshot.') as Error&{technical?:string};failure.technical=body.debug||`Confirmation HTTP ${confirmation.status}`;throw failure;}
+    if(!confirmation.ok){const body=await confirmation.json() as {error?:string;debug?:string;reasons?:string[];restart_registration?:boolean};const failure=new Error([body.error,...(body.reasons||[])].filter(Boolean).join(' ' )||'Could not confirm screenshot.') as Error&{technical?:string;restartRegistration?:boolean};failure.technical=body.debug||`Confirmation HTTP ${confirmation.status}`;failure.restartRegistration=body.restart_registration;throw failure;}
+    window.dispatchEvent(new Event('lumina:slots-refresh'));
     window.location.href='/success?team='+encodeURIComponent(team);
   }
 
@@ -200,10 +201,11 @@ export default function RegistrationForm({initialSlots,qrHash,paymentCheckEnable
       setMessage('Uploading screenshot');
       await upload(uploadInfo.url,uploadInfo.path,uploadInfo.team,uploadInfo.uploadToken);
     }catch(error){
-      const failure=error as Error&{technical?:string};
+      const failure=error as Error&{technical?:string;restartRegistration?:boolean};
+      if(failure.restartRegistration){setRetry(null);window.dispatchEvent(new Event('lumina:slots-refresh'));}
       setMessage(error instanceof Error?error.message:'Registration could not be completed.');
       setTechnicalMessage(failure.technical||'');
-      if(uploadInfo)setRetry(uploadInfo);
+      if(uploadInfo&&!failure.restartRegistration)setRetry(uploadInfo);
     }finally{
       setBusy(false);
       submitting.current=false;
