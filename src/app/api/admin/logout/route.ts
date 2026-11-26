@@ -1,0 +1,1 @@
+import {NextResponse} from 'next/server';import {COOKIE_NAME} from '@/lib/adminAuth';export async function POST(req:Request){const r=NextResponse.redirect(new URL('/admin/login',req.url),303);r.cookies.set(COOKIE_NAME,'',{httpOnly:true,path:'/',maxAge:0});return r;}

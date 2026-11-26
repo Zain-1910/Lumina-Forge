@@ -1,0 +1,3 @@
+import {NextResponse} from 'next/server';import {supabaseAdmin} from '@/lib/supabase';
+export const dynamic='force-dynamic';
+export async function GET(req:Request){try{const id=new URL(req.url).searchParams.get('id');if(!id)return NextResponse.json({error:'Missing team id.'},{status:400});const {data:t,error}=await supabaseAdmin().from('teams').select('screenshot_path').eq('id',id).single();if(error||!t?.screenshot_path)return NextResponse.json({error:'Screenshot unavailable.'},{status:404});const {data,error:e}=await supabaseAdmin().storage.from('payment-screenshots').createSignedUrl(t.screenshot_path,60);if(e)throw e;return NextResponse.json({url:data.signedUrl});}catch(e){console.error(e);return NextResponse.json({error:'Could not open screenshot.'},{status:500});}}

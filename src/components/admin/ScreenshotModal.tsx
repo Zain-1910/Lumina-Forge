@@ -1,0 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
+'use client';
+import {useEffect,useState} from 'react';import type {Team} from '@/lib/types';
+export default function ScreenshotModal({team,onClose}:{team:Team;onClose:()=>void}){const [url,setUrl]=useState(''),[error,setError]=useState('');useEffect(()=>{fetch('/api/admin/screenshot?id='+team.id).then(r=>r.json()).then(d=>d.url?setUrl(d.url):setError(d.error||'Screenshot unavailable'));},[team.id]);return <div className="modalback" role="dialog" aria-modal="true" aria-label="Payment screenshot" onClick={onClose}><div className="modal glass" onClick={e=>e.stopPropagation()}><button className="modalclose" onClick={onClose} aria-label="Close">×</button><h2>{team.team_id} · Payment screenshot</h2>{url?<img src={url} alt={'Payment screenshot for '+team.team_id}/>:<p>{error||'Loading…'}</p>}</div></div>}
