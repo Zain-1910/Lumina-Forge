@@ -7,15 +7,14 @@ import {config,hasCommunityLink} from '@/lib/config';
 import {getSlotInfo} from '@/lib/slots';
 import type {SlotState} from '@/lib/types';
 import {createHash} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
 import SiteHeader from '@/components/SiteHeader';
+import qrAsset from '../../public/UPI_QR.jpeg';
 
 export const dynamic='force-dynamic';
 
 export default async function Home(){
   const initialSlots:SlotState=await getSlotInfo();
-  const qr=await readFile(`${process.cwd()}/public/UPI_QR.jpeg`);
-  const qrHash=createHash('sha256').update(qr).digest('hex').slice(0,12);
+  const qrHash=createHash('sha256').update(qrAsset.src).digest('hex').slice(0,12);
   const paymentMode=(process.env.PAYMENT_CHECK_MODE||'block').trim().toLowerCase();
   const paymentCheckEnabled=Boolean(process.env.GEMINI_API_KEY?.trim())&&['block','flag'].includes(paymentMode);
   return <main className="public-site">
